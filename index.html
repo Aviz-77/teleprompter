@@ -4,59 +4,74 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Teleprompter Wallace</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#111111">
+<link rel="icon" href="icon.svg">
 <style>
-/* VOICE everyday tool, IDEA a studio prompter glass over the camera, PICTURE the live camera with the script on glass,
-   COLOUR black glass, white text, gold for the line being spoken, TYPE system sans, LAYOUT text band at top near the lens, controls at bottom */
 :root{--gold:#f2c14e;--glass:rgba(0,0,0,.62)}
 *{box-sizing:border-box;margin:0}
 html,body{height:100%;background:#000;color:#fff;font:16px/1.4 system-ui,-apple-system,Roboto,sans-serif;overflow:hidden}
-video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
+#cam{position:fixed;left:-9999px;width:2px;height:2px}
+#view{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
 .mirror{transform:scaleX(-1)}
-#band{position:fixed;left:0;right:0;top:0;height:42%;background:var(--glass);overflow:hidden;padding:calc(env(safe-area-inset-top,0px) + 14px) 18px 0}
-#txt{font-weight:700;line-height:1.35;transition:transform .35s ease}
-#txt span{opacity:.95}
+#band{position:fixed;left:0;right:0;top:0;height:40%;background:var(--glass);overflow:hidden;padding:calc(env(safe-area-inset-top,0px) + 14px) 18px 0;z-index:2}
+#txt{font-weight:700;line-height:1.35;transition:transform .4s ease}
 #txt span.done{opacity:.35}
 #txt span.now{color:var(--gold)}
-#txt br+br{display:block;content:"";margin-top:.6em}
-#bar{position:fixed;left:0;right:0;bottom:0;padding:12px 14px calc(env(safe-area-inset-bottom,0px) + 14px);display:flex;gap:10px;align-items:center;justify-content:space-between;background:linear-gradient(transparent,rgba(0,0,0,.7))}
-button{font:600 15px system-ui,sans-serif;color:#fff;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);border-radius:999px;min-height:46px;padding:0 16px}
-#rec{width:72px;height:72px;border-radius:50%;background:#d22;border:4px solid #fff;padding:0;font-size:0}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(env(safe-area-inset-bottom,0px) + 14px);background:linear-gradient(transparent,rgba(0,0,0,.75));z-index:2}
+.btns{display:flex;gap:10px;align-items:center;justify-content:space-between}
+button,select{font:600 15px system-ui,sans-serif;color:#fff;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);border-radius:999px;min-height:46px;padding:0 16px}
+select{appearance:none;width:100%;border-radius:10px}
+option{color:#000}
+#rec{width:72px;height:72px;border-radius:50%;background:#d22;border:4px solid #fff;padding:0;font-size:0;flex:none}
 #rec.on{border-radius:16px;width:60px;height:60px;margin:6px}
 #mode.on{background:var(--gold);color:#000}
-#time{position:fixed;right:14px;top:calc(42% + 10px);font:700 15px system-ui;background:#d22;padding:4px 10px;border-radius:8px}
+.slide{display:flex;align-items:center;gap:10px;font-size:14px;margin-bottom:8px}
+.slide input{flex:1}
+input[type=range]{accent-color:var(--gold)}
+#stat{position:fixed;left:14px;top:calc(40% + 10px);font:600 13px system-ui;padding:4px 10px;border-radius:8px;background:rgba(0,0,0,.6);z-index:2}
+#stat.on::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#3c3;margin-right:6px}
+#time{position:fixed;right:14px;top:calc(40% + 10px);font:700 15px system-ui;background:#d22;padding:4px 10px;border-radius:8px;z-index:2}
 #panel{position:fixed;inset:0;background:#111;padding:calc(env(safe-area-inset-top,0px) + 18px) 18px 24px;overflow:auto;z-index:5}
 #panel h1{font-size:24px;margin-bottom:6px}
 #panel p{color:#bbb;font-size:14px;margin-bottom:12px}
-textarea{width:100%;height:42vh;font:16px/1.45 system-ui,sans-serif;background:#000;color:#fff;border:1px solid #444;border-radius:10px;padding:12px}
-label{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:14px 0 4px;font-size:15px}
-input[type=range]{flex:1;accent-color:var(--gold)}
-.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
-#go{background:var(--gold);color:#000;border:0;flex:1}
-#saved{position:fixed;left:16px;right:16px;top:45%;background:#111;border:1px solid var(--gold);border-radius:14px;padding:16px;z-index:6;text-align:center}
+textarea{width:100%;height:36vh;font:16px/1.45 system-ui,sans-serif;background:#000;color:#fff;border:1px solid #444;border-radius:10px;padding:12px}
+label{display:block;margin:14px 0 6px;font-size:15px}
+.seg{display:flex;gap:8px}
+.seg button{flex:1}
+.seg button.sel{background:var(--gold);color:#000;border-color:var(--gold)}
+#go{background:var(--gold);color:#000;border:0;width:100%;margin-top:18px}
+#saved{position:fixed;left:16px;right:16px;top:42%;background:#111;border:1px solid var(--gold);border-radius:14px;padding:16px;z-index:6;text-align:center}
 #saved a{display:inline-block;margin-top:10px;background:var(--gold);color:#000;font-weight:700;padding:12px 18px;border-radius:999px;text-decoration:none}
-#msg{position:fixed;left:14px;right:14px;top:calc(42% + 10px);font-size:13px;color:#ddd;text-shadow:0 1px 3px #000}
+#msg{position:fixed;left:14px;right:14px;top:calc(40% + 44px);font-size:13px;color:#ddd;text-shadow:0 1px 3px #000;z-index:2}
 </style>
 </head>
 <body>
-<video id="cam" class="mirror" autoplay playsinline muted></video>
+<video id="cam" autoplay playsinline muted></video>
+<canvas id="view"></canvas>
 <div id="band"><div id="txt"></div></div>
+<div id="stat" hidden></div>
 <div id="msg"></div>
 <div id="time" hidden>00:00</div>
 <div id="bar">
-  <button id="edit">Roteiro</button>
-  <button id="rec" aria-label="Gravar">Gravar</button>
-  <button id="mode">Voz</button>
+  <div class="slide">Afastar <input id="far" type="range" min="0" max="100" value="60"></div>
+  <div class="slide" id="zoomRow" hidden>Zoom da lente <input id="zoom" type="range"></div>
+  <div class="btns">
+    <button id="edit">Roteiro</button>
+    <button id="rec" aria-label="Gravar">Gravar</button>
+    <button id="mode">Voz</button>
+  </div>
 </div>
 
 <div id="saved" hidden>
   <div>Vídeo pronto.</div>
-  <a id="dl" download="take.webm">Salvar no celular</a>
+  <a id="dl" download="take.mp4">Salvar no celular</a>
   <div style="margin-top:10px"><button id="close">Fechar</button></div>
 </div>
 
 <div id="panel">
   <h1>Teleprompter</h1>
-  <p>Cole o roteiro. No modo Voz o texto anda quando você fala; no modo Auto ele rola sozinho na velocidade escolhida.</p>
+  <p>No modo Voz o texto só anda quando você fala as palavras do roteiro; se improvisar, ele espera. No modo Auto ele rola sozinho e você toca no texto para pausar.</p>
   <textarea id="script">Eu escrevi cinco livros sobre o cérebro. E a descoberta que mais mudou o meu comportamento foi uma palavra só: prior.
 
 Prior é o que o seu cérebro já espera que aconteça, antes de acontecer. Ele não espera os fatos chegarem. Ele aposta. E depois que eu entendi isso, eu parei de fazer três coisas.
@@ -68,29 +83,34 @@ Segunda: parei de achar que a minha ansiedade era um aviso. Muitas vezes, nada e
 Terceira: parei de tentar ganhar discussão. Durante anos, dentro da casa de muitas famílias, eu vi gente dando argumento perfeito e não convencendo ninguém. Porque o outro não estava ouvindo. O cérebro dele já tinha apostado na resposta.
 
 O prior não é destino. Dá pra atualizar a aposta. Qual dessas três você ainda faz? Me conta aqui embaixo. E siga o perfil para mais.</textarea>
-  <label>Tamanho da letra <input id="size" type="range" min="20" max="48" value="30"></label>
-  <label>Velocidade (modo Auto) <input id="speed" type="range" min="10" max="90" value="38"></label>
-  <label>Câmera <span><button id="flip" type="button">Frontal</button></span></label>
-  <div class="row"><button id="go" type="button">Abrir câmera</button></div>
+  <label>Formato do vídeo</label>
+  <div class="seg" id="fmt"><button type="button" data-v="v" class="sel">Vertical 9:16</button><button type="button" data-v="h">Horizontal 16:9</button></div>
+  <label>Câmera</label>
+  <select id="camsel"><option value="user">Frontal</option><option value="environment">Traseira</option></select>
+  <label>Tamanho da letra</label>
+  <input id="size" type="range" min="20" max="48" value="30" style="width:100%">
+  <label>Velocidade do modo Auto</label>
+  <input id="speed" type="range" min="8" max="70" value="22" style="width:100%">
+  <button id="go" type="button">Abrir câmera</button>
+  <button id="inst" type="button" hidden style="width:100%;margin-top:10px">Instalar como aplicativo</button>
 </div>
 
 <script>
 {
 const $=id=>document.getElementById(id);
-const cam=$('cam'),txt=$('txt'),band=$('band'),msg=$('msg');
-let words=[],norm=[],spans=[],ptr=0,base=0,stream=null,facing='user',voice=true,rec=null,chunks=[],t0=0,timer=null,autoY=0,raf=null,sr=null,listening=false;
+const cam=$('cam'),view=$('view'),ctx=view.getContext('2d'),txt=$('txt'),band=$('band'),msg=$('msg'),stat=$('stat');
+const small=document.createElement('canvas');small.width=36;small.height=64;const sctx=small.getContext('2d');
+let words=[],norm=[],spans=[],ptr=0,base=0,stream=null,track=null,fmt='v',facing='user',voice=true,rec=null,chunks=[],t0=0,timer=null,autoY=0,paused=false,raf=null,sr=null,listening=false,drawing=false;
+const STOP=new Set('a o e de da do das dos que um uma em no na nos nas para pra por com se eu ele ela voce isso esse essa mas ja nao foi era ser so me te lhe ao as os mais muito quem como seu sua meu minha qual'.split(' '));
 const clean=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
 
 function build(){
-  const raw=$('script').value.trim();
   txt.style.fontSize=$('size').value+'px';
-  const parts=raw.split(/(\s+)/);
   let html='';words=[];
-  parts.forEach(p=>{
-    if(/^\s+$/.test(p)){html+=p.includes('\n')?'<br>'.repeat(Math.min(2,(p.match(/\n/g)||[]).length)):' ';return}
+  $('script').value.trim().split(/(\s+)/).forEach(p=>{
     if(!p)return;
-    const i=words.length;words.push(p);
-    html+='<span data-i="'+i+'">'+p.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</span>';
+    if(/^\s+$/.test(p)){html+=p.includes('\n')?'<br>'.repeat(Math.min(2,(p.match(/\n/g)||[]).length)):' ';return}
+    html+='<span>'+p.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</span>';words.push(p);
   });
   txt.innerHTML=html;spans=[...txt.querySelectorAll('span')];norm=words.map(clean);
   ptr=0;base=0;autoY=0;paint();
@@ -98,77 +118,121 @@ function build(){
 function paint(){
   spans.forEach((s,i)=>{s.className=i<ptr?'done':(i===ptr?'now':'')});
   const cur=spans[Math.min(ptr,spans.length-1)];
-  if(cur&&voice){const y=cur.offsetTop-band.clientHeight*0.28;txt.style.transform='translateY('+(-Math.max(0,y))+'px)'}
+  if(cur&&voice){const y=cur.offsetTop-band.clientHeight*0.3;txt.style.transform='translateY('+(-Math.max(0,y))+'px)'}
 }
+// avanca so com palavras do roteiro; salto curto apenas com palavra forte (nao comum)
 function advance(from,said){
   let p=from;
   for(const w of said){
-    const c=clean(w);if(!c)continue;
-    for(let k=0;k<8&&p+k<norm.length;k++){if(norm[p+k]===c){p=p+k+1;break}}
+    const c=clean(w);if(!c||p>=norm.length)continue;
+    if(norm[p]===c){p++;continue}
+    if(c.length<4||STOP.has(c))continue;
+    for(let k=1;k<=5&&p+k<norm.length;k++){if(norm[p+k]===c){p=p+k+1;break}}
   }
   return p;
 }
+function setStat(t,on){stat.hidden=false;stat.textContent=t;stat.classList.toggle('on',!!on)}
 function startVoice(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SR){msg.textContent='Este navegador não reconhece voz. Use o modo Auto.';return}
+  if(!SR){setStat('Voz indisponível, use Auto');return}
   sr=new SR();sr.lang='pt-BR';sr.continuous=true;sr.interimResults=true;
   let lastIdx=-1;
+  sr.onstart=()=>setStat('Ouvindo',true);
   sr.onresult=e=>{
     for(let i=e.resultIndex;i<e.results.length;i++){
       if(i!==lastIdx){base=ptr;lastIdx=i}
-      const said=e.results[i][0].transcript.split(/\s+/);
-      const p=advance(base,said);
+      const p=advance(base,e.results[i][0].transcript.split(/\s+/));
       if(p>ptr){ptr=p;paint()}
-      if(e.results[i].isFinal){base=ptr}
+      if(e.results[i].isFinal)base=ptr;
     }
   };
-  sr.onerror=e=>{if(e.error==='not-allowed')msg.textContent='Microfone bloqueado para o reconhecimento de voz.'};
-  sr.onend=()=>{if(listening)try{sr.start()}catch(_){}};
+  sr.onerror=e=>{if(e.error==='not-allowed'||e.error==='audio-capture')setStat('Microfone ocupado, use Auto')};
+  sr.onend=()=>{lastIdx=-1;if(listening){try{sr.start()}catch(_){}}else setStat('Voz parada')};
   listening=true;try{sr.start()}catch(_){}
 }
 function stopVoice(){listening=false;try{sr&&sr.stop()}catch(_){}}
 function startAuto(){
   cancelAnimationFrame(raf);let last=performance.now();
-  const step=now=>{autoY+=(now-last)/1000*$('speed').value;last=now;txt.style.transform='translateY('+(-autoY)+'px)';raf=requestAnimationFrame(step)};
-  raf=requestAnimationFrame(step);
+  const step=now=>{if(!paused)autoY+=(now-last)/1000*$('speed').value;last=now;txt.style.transform='translateY('+(-autoY)+'px)';raf=requestAnimationFrame(step)};
+  raf=requestAnimationFrame(step);setStat('Auto, toque no texto para pausar');
 }
 function stopAuto(){cancelAnimationFrame(raf)}
 
+// desenha a camera no quadro final (vertical ou horizontal); "Afastar" reduz a imagem e preenche as bordas com fundo desfocado
+function frame(){
+  if(!drawing)return;
+  const W=view.width,H=view.height,vw=cam.videoWidth,vh=cam.videoHeight;
+  if(vw&&vh){
+    const cover=Math.max(W/vw,H/vh),contain=Math.min(W/vw,H/vh)*0.92,a=$('far').value/100;
+    const s=cover-(cover-contain)*a,dw=vw*s,dh=vh*s;
+    sctx.drawImage(cam,0,0,small.width,small.height);
+    ctx.imageSmoothingEnabled=true;ctx.drawImage(small,0,0,W,H);
+    ctx.fillStyle='rgba(0,0,0,.25)';ctx.fillRect(0,0,W,H);
+    ctx.drawImage(cam,(W-dw)/2,(H-dh)/2,dw,dh);
+  }
+  requestAnimationFrame(frame);
+}
+function sizeCanvas(){if(fmt==='v'){view.width=1080;view.height=1920}else{view.width=1920;view.height=1080}}
+
 async function openCam(){
   if(stream)stream.getTracks().forEach(t=>t.stop());
+  const v=$('camsel').value;
+  const video=(v==='user'||v==='environment')?{facingMode:v}:{deviceId:{exact:v}};
+  Object.assign(video,{width:{ideal:1920},aspectRatio:{ideal:4/3}});
   try{
-    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1080},height:{ideal:1920}},audio:true});
-    cam.srcObject=stream;cam.classList.toggle('mirror',facing==='user');msg.textContent='';
-  }catch(e){msg.textContent='Não consegui abrir a câmera: '+e.name+'. Abra este arquivo pelo endereço https.'}
+    stream=await navigator.mediaDevices.getUserMedia({video,audio:{echoCancellation:false,noiseSuppression:true}});
+  }catch(e){msg.textContent='Não consegui abrir a câmera: '+e.name;return}
+  cam.srcObject=stream;await cam.play().catch(()=>{});
+  track=stream.getVideoTracks()[0];facing=(track.getSettings().facingMode)||(v==='environment'?'environment':'user');
+  view.classList.toggle('mirror',facing==='user');
+  const caps=track.getCapabilities?track.getCapabilities():{};
+  if(caps.zoom){const z=$('zoom');z.min=caps.zoom.min;z.max=caps.zoom.max;z.step=caps.zoom.step||0.1;z.value=caps.zoom.min;$('zoomRow').hidden=false;track.applyConstraints({advanced:[{zoom:caps.zoom.min}]}).catch(()=>{})}
+  else $('zoomRow').hidden=true;
+  listCams();msg.textContent='';
+  if(!drawing){drawing=true;frame()}
 }
-
-$('go').onclick=async()=>{build();$('panel').hidden=true;await openCam();if(voice)startVoice()};
-$('edit').onclick=()=>{if(rec)return;stopVoice();stopAuto();$('panel').hidden=false};
-$('flip').onclick=()=>{facing=facing==='user'?'environment':'user';$('flip').textContent=facing==='user'?'Frontal':'Traseira'};
+async function listCams(){
+  try{
+    const devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
+    if(devs.length<3)return;
+    const sel=$('camsel'),cur=sel.value;
+    sel.innerHTML='<option value="user">Frontal</option><option value="environment">Traseira</option>'+devs.map((d,i)=>'<option value="'+d.deviceId.replace(/"/g,'')+'">'+(d.label||'Câmera '+(i+1)).replace(/</g,'')+'</option>').join('');
+    sel.value=cur;
+  }catch(_){}
+}
+$('zoom').oninput=()=>{track&&track.applyConstraints({advanced:[{zoom:+$('zoom').value}]}).catch(()=>{})};
+$('fmt').onclick=e=>{const b=e.target.closest('button');if(!b)return;fmt=b.dataset.v;[...$('fmt').children].forEach(x=>x.classList.toggle('sel',x===b))};
+$('go').onclick=async()=>{build();sizeCanvas();$('panel').hidden=true;await openCam();if(voice)startVoice();else startAuto()};
+$('edit').onclick=()=>{if(rec)return;stopVoice();stopAuto();stat.hidden=true;$('panel').hidden=false};
 $('mode').classList.add('on');
 $('mode').onclick=()=>{
   voice=!voice;$('mode').textContent=voice?'Voz':'Auto';$('mode').classList.toggle('on',voice);
-  if(voice){stopAuto();startVoice();paint()}else{stopVoice();autoY=Math.max(0,-parseFloat((txt.style.transform.match(/-?[\d.]+/)||[0])[0]));startAuto()}
+  if(voice){stopAuto();startVoice();paint()}else{stopVoice();autoY=Math.max(0,-parseFloat((txt.style.transform.match(/-?[\d.]+/)||[0])[0]));paused=false;startAuto()}
 };
 $('size').oninput=()=>{txt.style.fontSize=$('size').value+'px'};
-txt.onclick=()=>{ptr=0;base=0;autoY=0;paint();if(!voice)txt.style.transform='translateY(0)'};
+txt.onclick=()=>{if(!voice){paused=!paused;setStat(paused?'Pausado, toque para continuar':'Auto, toque no texto para pausar')}};
 
 $('rec').onclick=()=>{
   if(!stream)return;
   if(rec){rec.stop();return}
-  const type=['video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t))||'';
-  chunks=[];rec=new MediaRecorder(stream,type?{mimeType:type,videoBitsPerSecond:8e6}:{});
+  const out=view.captureStream(30);stream.getAudioTracks().forEach(t=>out.addTrack(t));
+  const type=['video/mp4;codecs=avc1,mp4a','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t))||'';
+  chunks=[];rec=new MediaRecorder(out,type?{mimeType:type,videoBitsPerSecond:10e6}:{});
   rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
   rec.onstop=()=>{
-    const blob=new Blob(chunks,{type:rec.mimeType||'video/webm'});const ext=blob.type.includes('mp4')?'mp4':'webm';
+    const blob=new Blob(chunks,{type:rec.mimeType||'video/webm'}),ext=blob.type.includes('mp4')?'mp4':'webm';
     $('dl').href=URL.createObjectURL(blob);$('dl').download='take-'+new Date().toTimeString().slice(0,8).replace(/:/g,'')+'.'+ext;
     $('saved').hidden=false;rec=null;$('rec').classList.remove('on');$('time').hidden=true;clearInterval(timer);
   };
   rec.start(1000);$('rec').classList.add('on');t0=Date.now();$('time').hidden=false;
-  ptr=0;base=0;autoY=0;paint();if(!voice){txt.style.transform='translateY(0)';startAuto()}
+  ptr=0;base=0;autoY=0;paused=false;paint();if(!voice)txt.style.transform='translateY(0)';
   timer=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);$('time').textContent=String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0')},500);
 };
 $('close').onclick=()=>{$('saved').hidden=true};
+let deferred=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('inst').hidden=false});
+$('inst').onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice.catch(()=>{});deferred=null;$('inst').hidden=true};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 build();
 }
 </script>
