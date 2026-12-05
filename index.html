@@ -45,6 +45,7 @@ label{display:block;margin:14px 0 6px;font-size:15px}
 .seg{display:flex;gap:8px}
 .seg button{flex:1}
 .seg button.sel{background:var(--gold);color:#000;border-color:var(--gold)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}.tools button{min-height:40px;font-size:14px;padding:0 14px}#libmsg{font-size:13px;color:var(--gold);min-height:18px;margin-bottom:6px}
 #go{background:var(--gold);color:#000;border:0;width:100%;margin-top:18px}
 #saved{position:fixed;left:16px;right:16px;top:42%;background:#111;border:1px solid var(--gold);border-radius:14px;padding:16px;z-index:6;text-align:center}
 #saved a{display:inline-block;margin-top:10px;background:var(--gold);color:#000;font-weight:700;padding:12px 18px;border-radius:999px;text-decoration:none}
@@ -60,8 +61,8 @@ label{display:block;margin:14px 0 6px;font-size:15px}
 <div id="time" hidden>00:00</div>
 <div id="bar">
   <div id="fx"></div>
-  <div class="slide">Afastar <input id="far" type="range" min="0" max="100" value="60"></div>
-  <div class="slide" id="zoomRow" hidden>Zoom da lente <input id="zoom" type="range"></div>
+  <div class="slide">Aproximar <input id="far" type="range" min="0" max="100" value="0"></div>
+  <div class="slide" id="zoomRow" hidden>Lente (menor = mais aberto) <input id="zoom" type="range"></div>
   <div class="btns">
     <button id="edit">Roteiro</button>
     <button id="rec" aria-label="Gravar">Gravar</button>
@@ -78,7 +79,12 @@ label{display:block;margin:14px 0 6px;font-size:15px}
 <div id="panel">
   <h1>Teleprompter</h1>
   <p>No modo Voz o texto só anda quando você fala as palavras do roteiro; se improvisar, ele espera. No modo Auto ele rola sozinho e você toca no texto para pausar. No modo Livre o texto fica parado e você rola com o dedo. Nos modos Voz e Livre, ao gravar, o texto continua de onde estava; no Voz, toque numa palavra para começar dali.</p>
-  <textarea id="script">Eu escrevi cinco livros sobre o cérebro. E a descoberta que mais mudou o meu comportamento foi uma palavra só: prior.
+  <label>Roteiro</label>
+  <div class="tools"><select id="lib"><option value="">Roteiros salvos</option></select></div>
+  <div class="tools"><button type="button" id="paste">Colar</button><button type="button" id="openTxt">Abrir .txt</button><button type="button" id="saveAs">Salvar</button><button type="button" id="del">Excluir</button><button type="button" id="clr">Limpar</button></div>
+  <input type="file" id="txtFile" accept=".txt,text/plain" hidden>
+  <div id="libmsg"></div>
+  <textarea id="script" placeholder="Cole ou digite o seu roteiro aqui">Eu escrevi cinco livros sobre o cérebro. E a descoberta que mais mudou o meu comportamento foi uma palavra só: prior.
 
 Prior é o que o seu cérebro já espera que aconteça, antes de acontecer. Ele não espera os fatos chegarem. Ele aposta. E depois que eu entendi isso, eu parei de fazer três coisas.
 
@@ -147,7 +153,7 @@ function personLayer(vw,vh){
   pCtx.globalCompositeOperation='source-over';
   return pC;
 }
-const clean=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+const clean=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,'');
 
 function build(){
   txt.style.fontSize=$('size').value+'px';
@@ -203,16 +209,13 @@ function startAuto(){
 }
 function stopAuto(){cancelAnimationFrame(raf)}
 
-// desenha a camera no quadro final (vertical ou horizontal); "Afastar" reduz a imagem e preenche as bordas com fundo desfocado
+// desenha a camera preenchendo o quadro inteiro, sem faixas; "Aproximar" so corta mais
 function frame(){
   if(!drawing)return;
   const W=view.width,H=view.height,vw=cam.videoWidth,vh=cam.videoHeight;
   if(vw&&vh){
-    const cover=Math.max(W/vw,H/vh),contain=Math.min(W/vw,H/vh)*0.92,a=$('far').value/100;
-    const s=cover-(cover-contain)*a,dw=vw*s,dh=vh*s;
-    sctx.drawImage(cam,0,0,small.width,small.height);
-    ctx.imageSmoothingEnabled=true;ctx.drawImage(small,0,0,W,H);
-    ctx.fillStyle='rgba(0,0,0,.25)';ctx.fillRect(0,0,W,H);
+    const s=Math.max(W/vw,H/vh)*(1+$('far').value/200),dw=vw*s,dh=vh*s;
+    ctx.imageSmoothingEnabled=true;
     const person=blurOn&&seg?personLayer(vw,vh):null;
     ctx.filter=FX[fx][1];
     if(person){
@@ -230,7 +233,7 @@ async function openCam(){
   if(stream)stream.getTracks().forEach(t=>t.stop());
   const v=$('camsel').value;
   const video=(v==='user'||v==='environment')?{facingMode:v}:{deviceId:{exact:v}};
-  Object.assign(video,{width:{ideal:1920},aspectRatio:{ideal:4/3}});
+  Object.assign(video,fmt==='v'?{width:{ideal:1080},height:{ideal:1920},aspectRatio:{ideal:9/16}}:{width:{ideal:1920},height:{ideal:1080},aspectRatio:{ideal:16/9}});
   try{
     stream=await navigator.mediaDevices.getUserMedia({video,audio:{echoCancellation:false,noiseSuppression:true}});
   }catch(e){msg.textContent='Não consegui abrir a câmera: '+e.name;return}
@@ -298,6 +301,23 @@ addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('inst
 $('inst').onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice.catch(()=>{});deferred=null;$('inst').hidden=true};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 build();
+// roteiros: o texto atual fica salvo no aparelho; da para guardar varios com nome
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(_){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}}};
+const libmsg=t=>{$('libmsg').textContent=t;clearTimeout(libmsg.t);libmsg.t=setTimeout(()=>$('libmsg').textContent='',3000)};
+function renderLib(sel){const L=LS.get('tp_lib',{});$('lib').innerHTML='<option value="">Roteiros salvos ('+Object.keys(L).length+')</option>'+Object.keys(L).sort().map(n=>'<option>'+n.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</option>').join('');$('lib').value=sel||''}
+const cur=LS.get('tp_cur',null);if(cur!==null){$('script').value=cur;build()}
+renderLib(LS.get('tp_name',''));
+$('script').oninput=()=>LS.set('tp_cur',$('script').value);
+$('lib').onchange=()=>{const n=$('lib').value;if(!n)return;const L=LS.get('tp_lib',{});$('script').value=L[n]||'';LS.set('tp_cur',$('script').value);LS.set('tp_name',n);build();libmsg('Aberto: '+n)};
+$('saveAs').onclick=()=>{const t=$('script').value.trim();if(!t){libmsg('O roteiro está vazio');return}
+  const n=(prompt('Nome do roteiro',$('lib').value||t.split(/\n/)[0].slice(0,30))||'').trim();if(!n)return;
+  const L=LS.get('tp_lib',{});L[n]=$('script').value;LS.set('tp_lib',L);LS.set('tp_name',n);renderLib(n);libmsg('Salvo: '+n)};
+$('del').onclick=()=>{const n=$('lib').value;if(!n){libmsg('Escolha um roteiro salvo para excluir');return}
+  if(!confirm('Excluir o roteiro "'+n+'"?'))return;const L=LS.get('tp_lib',{});delete L[n];LS.set('tp_lib',L);renderLib('');libmsg('Excluído: '+n)};
+$('clr').onclick=()=>{$('script').value='';LS.set('tp_cur','');$('lib').value='';$('script').focus()};
+$('paste').onclick=async()=>{try{const t=await navigator.clipboard.readText();if(t){$('script').value=t;LS.set('tp_cur',t);build();libmsg('Roteiro colado')}else libmsg('A área de transferência está vazia')}catch(_){$('script').focus();libmsg('Toque e segure no campo e escolha Colar')}};
+$('openTxt').onclick=()=>$('txtFile').click();
+$('txtFile').onchange=async()=>{const f=$('txtFile').files[0];if(!f)return;$('script').value=await f.text();LS.set('tp_cur',$('script').value);build();libmsg('Aberto: '+f.name);$('txtFile').value=''};
 }
 </script>
 </body>
