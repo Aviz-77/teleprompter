@@ -209,7 +209,7 @@ function startAuto(){
 }
 function stopAuto(){cancelAnimationFrame(raf)}
 
-// desenha a camera preenchendo o quadro inteiro, sem faixas; "Aproximar" so corta mais
+// usa o sensor inteiro (4:3, o campo mais aberto) e corta so as laterais para 9:16, sem faixas; "Aproximar" fecha mais
 function frame(){
   if(!drawing)return;
   const W=view.width,H=view.height,vw=cam.videoWidth,vh=cam.videoHeight;
@@ -233,9 +233,10 @@ async function openCam(){
   if(stream)stream.getTracks().forEach(t=>t.stop());
   const v=$('camsel').value;
   const video=(v==='user'||v==='environment')?{facingMode:v}:{deviceId:{exact:v}};
-  Object.assign(video,fmt==='v'?{width:{ideal:1080},height:{ideal:1920},aspectRatio:{ideal:9/16}}:{width:{ideal:1920},height:{ideal:1080},aspectRatio:{ideal:16/9}});
+  Object.assign(video,{width:{ideal:2560},height:{ideal:1920},aspectRatio:{ideal:4/3},resizeMode:'none'});
   try{
-    stream=await navigator.mediaDevices.getUserMedia({video,audio:{echoCancellation:false,noiseSuppression:true}});
+    const aud={echoCancellation:false,noiseSuppression:true};
+    try{stream=await navigator.mediaDevices.getUserMedia({video,audio:aud})}catch(_){delete video.resizeMode;video.width={ideal:1920};video.height={ideal:1440};stream=await navigator.mediaDevices.getUserMedia({video,audio:aud})}
   }catch(e){msg.textContent='Não consegui abrir a câmera: '+e.name;return}
   cam.srcObject=stream;await cam.play().catch(()=>{});
   track=stream.getVideoTracks()[0];facing=(track.getSettings().facingMode)||(v==='environment'?'environment':'user');
@@ -243,7 +244,7 @@ async function openCam(){
   const caps=track.getCapabilities?track.getCapabilities():{};
   if(caps.zoom){const z=$('zoom');z.min=caps.zoom.min;z.max=caps.zoom.max;z.step=caps.zoom.step||0.1;z.value=caps.zoom.min;$('zoomRow').hidden=false;track.applyConstraints({advanced:[{zoom:caps.zoom.min}]}).catch(()=>{})}
   else $('zoomRow').hidden=true;
-  listCams();msg.textContent='';
+  listCams();msg.textContent='';setTimeout(()=>setStat('Câmera '+cam.videoWidth+'x'+cam.videoHeight+' (campo inteiro do sensor)'),800);
   if(!drawing){drawing=true;frame()}
 }
 async function listCams(){
